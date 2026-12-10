@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Badminton Matchmaker Pro - Xếp Lịch Cầu Lông</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .court-pattern {
+            background-color: #065f46;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.15) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm border border-white/20">
+                    <!-- Badminton Shuttlecock SVG Icon -->
+                    <svg class="w-7 h-7 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 18v4"/>
+                        <path d="M8 22h8"/>
+                        <path d="M12 18a4 4 0 0 0 4-4V6l-4-4-4 4v8a4 4 0 0 0 4 4Z"/>
+                        <path d="M8 10h8"/>
+                        <path d="M8 14h8"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+                        BADMINTON MATCHMAKER
+                        <span class="text-[10px] uppercase tracking-wider bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded-full">Pro</span>
+                    </h1>
+                    <p class="text-xs text-emerald-100 hidden sm:block">Tự động ghép cặp cân trình • Đảm bảo ≥ 6 set • Thống kê trận thua</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="loadSampleData()" class="text-xs sm:text-sm bg-white/10 hover:bg-white/20 text-white font-medium px-3 py-2 rounded-lg border border-white/20 transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+                    <span>Dữ liệu mẫu</span>
+                </button>
+                <button onclick="saveAllToStorage(true)" class="text-xs sm:text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3 py-2 rounded-lg shadow transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Lưu lại</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Top Grid: Player Management & Session Config -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Player Input & Roster (7 cols) -->
+            <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base sm:text-lg">1. Danh sách người chơi (<span id="playerCountBadge" class="text-emerald-600">0</span>)</h2>
+                            <p class="text-xs text-slate-500">Phân loại trình độ: TB+, TB, TB-, TBY</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="toggleBulkModal()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="list-plus" class="w-3.5 h-3.5"></i> Nhập nhanh nhiều dòng
+                        </button>
+                        <button onclick="clearAllPlayers()" class="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 cursor-pointer" title="Xóa tất cả">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Single Player Add Form -->
+                <form onsubmit="handleAddPlayer(event)" class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="playerNameInput" placeholder="Nhập tên người chơi (VD: Minh Anh)..." required
+                        class="flex-grow px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                    
+                    <div class="flex gap-2">
+                        <select id="playerLevelInput" class="px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                            <option value="TB+">Trình TB+ (Khá)</option>
+                            <option value="TB" selected>Trình TB (Trung bình)</option>
+                            <option value="TB-">Trình TB- (Dưới TB)</option>
+                            <option value="TBY">Trình TBY (Mới chơi)</option>
+                        </select>
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow-sm transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Thêm
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Level Summary Pills -->
+                <div class="mt-3 flex flex-wrap gap-2 text-xs">
+                    <span class="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-medium">TB+: <b id="count-TB+">0</b></span>
+                    <span class="px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-medium">TB: <b id="count-TB">0</b></span>
+                    <span class="px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 border border-sky-200 font-medium">TB-: <b id="count-TB-">0</b></span>
+                    <span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">TBY: <b id="count-TBY">0</b></span>
+                </div>
+
+                <!-- Player Roster Grid -->
+                <div id="playerListContainer" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                    <!-- Player cards injected via JS -->
+                </div>
+            </section>
+
+            <!-- Right Column: Session Configuration & Rules (5 cols) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-2 pb-4 border-b border-slate-100">
+                        <div class="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
+                            <i data-lucide="sliders" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base sm:text-lg">2. Cấu hình buổi đánh</h2>
+                            <p class="text-xs text-slate-500">Tự động tính số lượt để đạt mục tiêu set</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Số lượng sân thuê</label>
+                                <div class="relative">
+                                    <select id="courtCountInput" onchange="updateCalculationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                                        <option value="1">1 Sân (4 người/lượt)</option>
+                                        <option value="2" selected>2 Sân (8 người/lượt)</option>
+                                        <option value="3">3 Sân (12 người/lượt)</option>
+                                        <option value="4">4 Sân (16 người/lượt)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tổng thời lượng (phút)</label>
+                                <input type="number" id="durationInput" value="120" min="30" max="480" step="15" oninput="updateCalculationPreview()"
+                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">TG trung bình 1 set (phút)</label>
+                                <input type="number" id="setDurationInput" value="15" min="8" max="30" oninput="updateCalculationPreview()"
+                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Mục tiêu tối thiểu / người</label>
+                                <div class="flex items-center">
+                                    <input type="number" id="minSetsInput" value="6" min="1" max="20" oninput="updateCalculationPreview()"
+                                        class="w-full px-3 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-bold text-emerald-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Calculation Info Box -->
+                        <div id="calcPreviewBox" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 text-slate-600">
+                            <!-- Filled dynamically -->
+                        </div>
+
+                        <!-- Rules Reminder -->
+                        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 space-y-1">
+                            <div class="font-bold flex items-center gap-1.5 text-amber-800">
+                                <i data-lucide="shield-check" class="w-4 h-4 text-amber-600"></i> Quy tắc ghép cặp tự động:
+                            </div>
+                            <ul class="list-disc list-inside space-y-0.5 text-amber-800/90 pl-1">
+                                <li>Ưu tiên ghép <b>TB+ & TBY</b> (nếu thiếu TB+ tự lấy <b>TB & TBY</b>).</li>
+                                <li>Nhóm giữa ghép <b>TB & TB-</b> để cân kèo.</li>
+                                <li>Tự động bù người lẻ & xoay tua không để ai nghỉ quá lâu.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="generateSchedule()" class="mt-5 w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold py-3.5 px-6 rounded-xl shadow-md hover:shadow-lg transform active:scale-[0.99] transition flex items-center justify-center gap-2 text-base cursor-pointer">
+                    <i data-lucide="shuffle" class="w-5 h-5"></i>
+                    <span>TẠO LỊCH THI ĐẤU NGAY</span>
+                </button>
+            </section>
+        </div>
+
+        <!-- Section 3: Generated Schedule & Set Count Summary -->
+        <section id="scheduleSection" class="hidden space-y-6">
+            
+            <!-- Set Count Verification Bar -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base">Kiểm tra số set của từng người</h3>
+                            <p class="text-xs text-slate-500">Màu xanh lá là đạt chuẩn ≥ <span id="targetSetLabel">6</span> set</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="generateSchedule()" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Xếp lại ngẫu nhiên khác
+                        </button>
+                        <button onclick="copyScheduleText()" class="text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Lịch (Zalo)
+                        </button>
+                    </div>
+                </div>
+                <div id="setSummaryGrid" class="mt-3 flex flex-wrap gap-2">
+                    <!-- Set badges injected here -->
+                </div>
+            </div>
+
+            <!-- Rounds & Courts Display -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-2.5 h-6 bg-emerald-600 rounded-full inline-block"></span>
+                        3. Lịch Thi Đấu Chi Tiết (<span id="totalRoundsLabel" class="text-emerald-600">0</span> Lượt)
+                    </h2>
+                </div>
+
+                <div id="roundsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Round cards injected here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Loss Tracker (Thống kê số trận thua) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold">
+                        <i data-lucide="trophy" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base sm:text-lg">4. Bảng Thống Kê Số Trận Thua (Tính tiền cầu / nước)</h2>
+                        <p class="text-xs text-slate-500">Bấm nút <b>+</b> hoặc <b>-</b> trực tiếp sau mỗi set đấu</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="resetLosses()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset về 0
+                    </button>
+                    <button onclick="copyLossStats()" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Copy Kết Quả Zalo
+                    </button>
+                </div>
+            </div>
+
+            <div id="lossTrackerContainer" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Loss counter rows injected here -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+            Badminton Matchmaker Pro • Công cụ xếp kèo cầu lông thông minh • Dữ liệu được lưu tự động trên trình duyệt của bạn.
+        </div>
+    </footer>
+
+    <!-- Modal: Bulk Import Players -->
+    <div id="bulkModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="font-bold text-lg text-slate-800">Nhập nhanh nhiều người chơi</h3>
+                <button onclick="toggleBulkModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="mt-3 space-y-3">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Nhập mỗi người 1 dòng theo định dạng: <b>Tên - Trình độ</b> (Chấp nhận: <code class="bg-slate-100 px-1 rounded">TB+</code>, <code class="bg-slate-100 px-1 rounded">TB</code>, <code class="bg-slate-100 px-1 rounded">TB-</code>, <code class="bg-slate-100 px-1 rounded">TBY</code>). Nếu không ghi trình độ sẽ mặc định là <b>TB</b>.
+                </p>
+                <textarea id="bulkTextarea" rows="7" placeholder="Ví dụ:&#10;Hoàng Nam - TB+&#10;Minh Tuấn - TB&#10;Lan Anh - TBY&#10;Đức Huy - TB-&#10;Bảo Ngọc - TBY"
+                    class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none font-mono"></textarea>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button onclick="toggleBulkModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Hủy</button>
+                    <button onclick="processBulkImport()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow cursor-pointer">Thêm danh sách</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & CONSTANTS
+        // ==========================================
+        const STORAGE_KEY = 'badminton_matchmaker_v1';
+
+        const LEVEL_CONFIG = {
+            'TB+': { label: 'TB+', weight: 4.0, badgeClass: 'bg-rose-100 text-rose-800 border-rose-300', dotClass: 'bg-rose-500' },
+            'TB':  { label: 'TB',  weight: 3.0, badgeClass: 'bg-amber-100 text-amber-800 border-amber-300', dotClass: 'bg-amber-500' },
+            'TB-': { label: 'TB-', weight: 2.0, badgeClass: 'bg-sky-100 text-sky-800 border-sky-300', dotClass: 'bg-sky-500' },
+            'TBY': { label: 'TBY', weight: 1.0, badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300', dotClass: 'bg-emerald-500' }
+        };
+
+        let appState = {
+            players: [], // { id, name, level, losses }
+            config: {
+                courts: 2,
+                duration: 120,
+                setDuration: 15,
+                minSets: 6
+            },
+            schedule: [] // Array of rounds
+        };
+
+        // ==========================================
+        // 2. INITIALIZATION & STORAGE
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            if (appState.players.length === 0) {
+                loadSampleData(false);
+            } else {
+                syncConfigToUI();
+                renderAll();
+            }
+            lucide.createIcons();
+        });
+
+        function saveAllToStorage(showNotification = false) {
+            try {
+                appState.config = {
+                    courts: parseInt(document.getElementById('courtCountInput').value) || 2,
+                    duration: parseInt(document.getElementById('durationInput').value) || 120,
+                    setDuration: parseInt(document.getElementById('setDurationInput').value) || 15,
+                    minSets: parseInt(document.getElementById('minSetsInput').value) || 6
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                if (showNotification) {
+                    showToast('Đã lưu danh sách và cấu hình vào trình duyệt!', 'success');
+                }
+            } catch (e) {
+                console.error('Storage error:', e);
+            }
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.players)) {
+                        appState = { ...appState, ...parsed };
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load storage:', e);
+            }
+        }
+
+        function syncConfigToUI() {
+            document.getElementById('courtCountInput').value = appState.config.courts || 2;
+            document.getElementById('durationInput').value = appState.config.duration || 120;
+            document.getElementById('setDurationInput').value = appState.config.setDuration || 15;
+            document.getElementById('minSetsInput').value = appState.config.minSets || 6;
+        }
+
+        function loadSampleData(notify = true) {
+            appState.players = [
+                { id: 'p1', name: 'Hoàng Nam', level: 'TB+', losses: 0 },
+                { id: 'p2', name: 'Quốc Bảo', level: 'TB+', losses: 0 },
+                { id: 'p3', name: 'Minh Tuấn', level: 'TB', losses: 0 },
+                { id: 'p4', name: 'Thanh Tùng', level: 'TB', losses: 0 },
+                { id: 'p5', name: 'Đức Huy', level: 'TB-', losses: 0 },
+                { id: 'p6', name: 'Văn Khánh', level: 'TB-', losses: 0 },
+                { id: 'p7', name: 'Lan Anh', level: 'TBY', losses: 0 },
+                { id: 'p8', name: 'Bảo Ngọc', level: 'TBY', losses: 0 },
+                { id: 'p9', name: 'Thu Hà', level: 'TBY', losses: 0 },
+                { id: 'p10', name: 'Gia Hân', level: 'TB', losses: 0 }
+            ];
+            appState.config = { courts: 2, duration: 120, setDuration: 15, minSets: 6 };
+            syncConfigToUI();
+            saveAllToStorage(false);
+            renderAll();
+            generateSchedule();
+            if (notify) showToast('Đã tải 10 thành viên mẫu & xếp lịch!', 'success');
+        }
+
+        // ==========================================
+        // 3. PLAYER MANAGEMENT
+        // ==========================================
+        function handleAddPlayer(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('playerNameInput');
+            const levelInput = document.getElementById('playerLevelInput');
+            const name = nameInput.value.trim();
+            const level = levelInput.value;
+
+            if (!name) return;
+
+            appState.players.push({
+                id: 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                name: name,
+                level: level,
+                losses: 0
+            });
+
+            nameInput.value = '';
+            nameInput.focus();
+            saveAllToStorage(false);
+            renderAll();
+            showToast(`Đã thêm ${name} (${level})`, 'success');
+        }
+
+        function removePlayer(id) {
+            appState.players = appState.players.filter(p => p.id !== id);
+            saveAllToStorage(false);
+            renderAll();
+        }
+
+        function changePlayerLevel(id, newLevel) {
+            const p = appState.players.find(item => item.id === id);
+            if (p && LEVEL_CONFIG[newLevel]) {
+                p.level = newLevel;
+                saveAllToStorage(false);
+                renderAll();
+            }
+        }
+
+        function clearAllPlayers() {
+            if (appState.players.length === 0) return;
+            appState.players = [];
+            appState.schedule = [];
+            document.getElementById('scheduleSection').classList.add('hidden');
+            saveAllToStorage(false);
+            renderAll();
+            showToast('Đã xóa toàn bộ danh sách người chơi', 'info');
+        }
+
+        function toggleBulkModal() {
+            const modal = document.getElementById('bulkModal');
+            modal.classList.toggle('hidden');
+            modal.classList.toggle('flex');
+        }
+
+        function processBulkImport() {
+            const text = document.getElementById('bulkTextarea').value.trim();
+            if (!text) {
+                toggleBulkModal();
+                return;
+            }
+
+            const lines = text.split('\n');
+            let addedCount = 0;
+
+            lines.forEach(line => {
+                const cleanLine = line.trim();
+                if (!cleanLine) return;
+
+                // Match patterns like "Nam - TB+", "Nam : TBY", "Nam TB-", or just "Nam"
+                let name = cleanLine;
+                let level = 'TB';
+
+                const levelRegex = /(TB\+|TB-|TBY|TB)\s*$/i;
+                const match = cleanLine.match(levelRegex);
+                if (match) {
+                    const matchedLevel = match[1].toUpperCase();
+                    if (LEVEL_CONFIG[matchedLevel]) {
+                        level = matchedLevel;
+                        name = cleanLine.slice(0, match.index).replace(/[-:,]+$/, '').trim();
+                    }
+                }
+
+                if (name) {
+                    appState.players.push({
+                        id: 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                        name: name,
+                        level: level,
+                        losses: 0
+                    });
+                    addedCount++;
+                }
+            });
+
+            document.getElementById('bulkTextarea').value = '';
+            toggleBulkModal();
+            saveAllToStorage(false);
+            renderAll();
+            showToast(`Đã thêm nhanh ${addedCount} người chơi!`, 'success');
+        }
+
+        // ==========================================
+        // 4. INTELLIGENT MATCHMAKING ALGORITHM
+        // ==========================================
+        /**
+         * Thuật toán xếp cặp & chia sân thông minh:
+         * 1. Tính số vòng (rounds) cần thiết để:
+         *    - Đảm bảo mỗi người đánh ít nhất `minSets` (mặc định 6 set).
+         *    - Cân đối với tổng thời gian buổi đánh (duration / setDuration).
+         * 2. Ở mỗi vòng:
+         *    - Chọn ra `courts * 4` người ưu tiên những người có số set đã chơi ÍT NHẤT và nghỉ lâu nhất.
+         *    - Ghép cặp trong nhóm người được chọn theo luật ưu tiên:
+         *      + Bước A: TB+ ghép với TBY.
+         *      + Bước B: Nếu còn dư TBY (do hết/không có TB+), tự động lấy TB ghép với TBY.
+         *      + Bước C: TB còn lại ghép với TB-.
+         *      + Bước D: Xử lý linh hoạt các người lẻ còn lại (ghép cao với thấp để cân trình).
+         *      + Ưu tiên tránh lặp lại đồng đội của vòng ngay trước đó.
+         *    - Ghép các cặp vào sân sao cho 2 cặp đối đầu có tổng điểm trình độ chênh lệch nhỏ nhất.
+         */
+        function generateSchedule() {
+            const players = appState.players;
+            const courts = parseInt(document.getElementById('courtCountInput').value) || 2;
+            const duration = parseInt(document.getElementById('durationInput').value) || 120;
+            const setDuration = parseInt(document.getElementById('setDurationInput').value) || 15;
+            const minSets = parseInt(document.getElementById('minSetsInput').value) || 6;
+
+            if (players.length < 4) {
+                showToast('Cần ít nhất 4 người chơi để xếp 1 sân đánh đôi!', 'error');
+                return;
+            }
+
+            // Số sân thực tế có thể mở đồng thời dựa trên số người
+            const activeCourts = Math.min(courts, Math.floor(players.length / 4));
+            const spotsPerRound = activeCourts * 4;
+
+            // Số vòng tối thiểu để mọi người đều >= minSets
+            const minRoundsForTarget = Math.ceil((players.length * minSets) / spotsPerRound);
+            // Số vòng tối đa theo thời gian thuê sân
+            const maxRoundsByTime = Math.floor(duration / setDuration);
+
+            // Đảm bảo luôn đạt ít nhất minSets/người theo yêu cầu
+            const totalRounds = Math.max(minRoundsForTarget, Math.min(maxRoundsByTime, minRoundsForTarget + 2));
+
+            // Theo dõi chỉ số từng người
+            const stats = {};
+            players.forEach(p => {
+                stats[p.id] = {
+                    played: 0,
+                    lastRoundPlayed: -10,
+                    teammates: {}, // teammateId -> count
+                    opponents: {}  // opponentId -> count
+                };
+            });
+
+            const generatedRounds = [];
+
+            for (let r = 1; r <= totalRounds; r++) {
+                // 1. Chọn ra `spotsPerRound` người chơi cho vòng r
+                // Sắp xếp ưu tiên: số trận đã chơi ít nhất -> nghỉ lâu nhất -> ngẫu nhiên nhẹ để đa dạng
+                const sortedCandidates = [...players].sort((a, b) => {
+                    const diffPlayed = stats[a.id].played - stats[b.id].played;
+                    if (diffPlayed !== 0) return diffPlayed;
+                    const diffRest = stats[a.id].lastRoundPlayed - stats[b.id].lastRoundPlayed;
+                    if (diffRest !== 0) return diffRest;
+                    return Math.random() - 0.5;
+                });
+
+                const activePlayers = sortedCandidates.slice(0, spotsPerRound);
+                const restingPlayers = sortedCandidates.slice(spotsPerRound);
+
+                // Cập nhật lượt chơi & nghỉ
+                activePlayers.forEach(p => {
+                    stats[p.id].played += 1;
+                    stats[p.id].lastRoundPlayed = r;
+                });
+
+                // 2. Ghép cặp thông minh theo quy tắc trình độ
+                const pairs = formSmartPairs(activePlayers, stats);
+
+                // 3. Ghép 2 cặp vào 1 sân sao cho cân sức nhất
+                const matches = formBalancedMatches(pairs, stats);
+
+                // Cập nhật lịch sử đồng đội & đối thủ
+                matches.forEach(m => {
+                    recordPairHistory(m.teamA[0], m.teamA[1], stats);
+                    recordPairHistory(m.teamB[0], m.teamB[1], stats);
+                    m.teamA.forEach(pA => {
+                        m.teamB.forEach(pB => {
+                            stats[pA.id].opponents[pB.id] = (stats[pA.id].opponents[pB.id] || 0) + 1;
+                            stats[pB.id].opponents[pA.id] = (stats[pB.id].opponents[pA.id] || 0) + 1;
+                        });
+                    });
+                });
+
+                generatedRounds.push({
+                    roundNumber: r,
+                    matches: matches,
+                    resting: restingPlayers
+                });
+            }
+
+            appState.schedule = generatedRounds;
+            saveAllToStorage(false);
+            renderSchedule(stats, minSets);
+            showToast(`Đã xếp xong ${totalRounds} lượt đấu (${activeCourts} sân)!`, 'success');
+        }
+
+        function recordPairHistory(p1, p2, stats) {
+            stats[p1.id].teammates[p2.id] = (stats[p1.id].teammates[p2.id] || 0) + 1;
+            stats[p2.id].teammates[p1.id] = (stats[p2.id].teammates[p1.id] || 0) + 1;
+        }
+
+        function pickBestPartner(player, pool, stats) {
+            if (pool.length === 0) return null;
+            // Sắp xếp ứng viên theo số lần đã từng đánh cặp ít nhất + ngẫu nhiên
+            pool.sort((a, b) => {
+                const countA = stats[player.id].teammates[a.id] || 0;
+                const countB = stats[player.id].teammates[b.id] || 0;
+                if (countA !== countB) return countA - countB;
+                return Math.random() - 0.5;
+            });
+            return pool.shift();
+        }
+
+        function formSmartPairs(activePlayers, stats) {
+            // Phân nhóm theo trình độ và xáo trộn nhẹ
+            const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
+            const gTBPlus = shuffle(activePlayers.filter(p => p.level === 'TB+'));
+            const gTB     = shuffle(activePlayers.filter(p => p.level === 'TB'));
+            const gTBMin  = shuffle(activePlayers.filter(p => p.level === 'TB-'));
+            const gTBY    = shuffle(activePlayers.filter(p => p.level === 'TBY'));
+
+            const pairs = [];
+
+            // Quy tắc 1A: TB+ ghép với TBY
+            while (gTBPlus.length > 0 && gTBY.length > 0) {
+                const p1 = gTBPlus.shift();
+                const p2 = pickBestPartner(p1, gTBY, stats);
+                pairs.push({ players: [p1, p2], rule: 'TB+ & TBY' });
+            }
+
+            // Quy tắc 1B: Nếu còn TBY (do hết/không có TB+), lấy TB ghép với TBY
+            while (gTBY.length > 0 && gTB.length > 0) {
+                const p1 = gTBY.shift();
+                const p2 = pickBestPartner(p1, gTB, stats);
+                pairs.push({ players: [p1, p2], rule: 'TB & TBY' });
+            }
+
+            // Quy tắc 2: TB ghép với TB-
+            while (gTB.length > 0 && gTBMin.length > 0) {
+                const p1 = gTB.shift();
+                const p2 = pickBestPartner(p1, gTBMin, stats);
+                pairs.push({ players: [p1, p2], rule: 'TB & TB-' });
+            }
+
+            // Quy tắc 3: Xử lý những người còn lẻ ở các nhóm
+            // Gom tất cả người còn dư lại, sắp xếp từ trình cao -> thấp rồi ghép đầu-đuôi để cân bằng
+            let leftovers = [...gTBPlus, ...gTB, ...gTBMin, ...gTBY];
+            leftovers.sort((a, b) => LEVEL_CONFIG[b.level].weight - LEVEL_CONFIG[a.level].weight);
+
+            while (leftovers.length >= 2) {
+                const high = leftovers.shift();
+                // Tìm người ở nửa dưới có ít lịch sử đánh cặp nhất với `high`
+                const lowerHalf = leftovers.slice(Math.floor(leftovers.length / 2));
+                const partner = pickBestPartner(high, lowerHalf.length > 0 ? lowerHalf : leftovers, stats);
+                // Xóa partner khỏi leftovers
+                leftovers = leftovers.filter(p => p.id !== partner.id);
+                pairs.push({ players: [high, partner], rule: 'Ghép cân bằng' });
+            }
+
+            return pairs;
+        }
+
+        function formBalancedMatches(pairs, stats) {
+            // Tính tổng sức mạnh mỗi cặp
+            const enrichedPairs = pairs.map(pair => {
+                const strength = LEVEL_CONFIG[pair.players[0].level].weight + LEVEL_CONFIG[pair.players[1].level].weight;
+                return { ...pair, strength };
+            });
+
+            // Sắp xếp các cặp theo sức mạnh giảm dần để 2 cặp gần sức mạnh nhất gặp nhau
+            enrichedPairs.sort((a, b) => {
+                if (b.strength !== a.strength) return b.strength - a.strength;
+                return Math.random() - 0.5;
+            });
+
+            const matches = [];
+            let courtIdx = 1;
+            while (enrichedPairs.length >= 2) {
+                const pairA = enrichedPairs.shift();
+                // Tìm pairB trong top 2 cặp có strength gần nhất mà ít đụng độ nhất
+                let bestIdx = 0;
+                let bestScore = Infinity;
+                const searchLimit = Math.min(2, enrichedPairs.length);
+
+                for (let i = 0; i < searchLimit; i++) {
+                    const candidate = enrichedPairs[i];
+                    const strengthDiff = Math.abs(pairA.strength - candidate.strength);
+                    let repeatOpp = 0;
+                    pairA.players.forEach(p1 => {
+                        candidate.players.forEach(p2 => {
+                            repeatOpp += (stats[p1.id].opponents[p2.id] || 0);
+                        });
+                    });
+                    const score = strengthDiff * 3 + repeatOpp;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestIdx = i;
+                    }
+                }
+
+                const pairB = enrichedPairs.splice(bestIdx, 1)[0];
+                matches.push({
+                    court: courtIdx++,
+                    teamA: pairA.players,
+                    teamB: pairB.players,
+                    strengthA: pairA.strength,
+                    strengthB: pairB.strength
+                });
+            }
+
+            return matches;
+        }
+
+        // ==========================================
+        // 5. LOSS TRACKING LOGIC
+        // ==========================================
+        function updateLoss(id, delta) {
+            const p = appState.players.find(item => item.id === id);
+            if (!p) return;
+            p.losses = Math.max(0, (p.losses || 0) + delta);
+            saveAllToStorage(false);
+            renderLossTracker();
+        }
+
+        function resetLosses() {
+            appState.players.forEach(p => p.losses = 0);
+            saveAllToStorage(false);
+            renderLossTracker();
+            showToast('Đã đặt lại số trận thua của tất cả về 0', 'info');
+        }
+
+        // ==========================================
+        // 6. UI RENDERING FUNCTIONS
+        // ==========================================
+        function renderAll() {
+            renderPlayerList();
+            updateCalculationPreview();
+            renderLossTracker();
+            lucide.createIcons();
+        }
+
+        function renderPlayerList() {
+            const container = document.getElementById('playerListContainer');
+            const totalBadge = document.getElementById('playerCountBadge');
+            totalBadge.textContent = appState.players.length;
+
+            // Update level counters
+            const counts = { 'TB+': 0, 'TB': 0, 'TB-': 0, 'TBY': 0 };
+            appState.players.forEach(p => {
+                if (counts[p.level] !== undefined) counts[p.level]++;
+            });
+            Object.keys(counts).forEach(lvl => {
+                const el = document.getElementById(`count-${lvl}`);
+                if (el) el.textContent = counts[lvl];
+            });
+
+            if (appState.players.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-8 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <p class="text-sm font-medium">Chưa có người chơi nào</p>
+                        <p class="text-xs mt-1">Thêm tên ở trên hoặc bấm "Dữ liệu mẫu" để thử ngay</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = appState.players.map((p, idx) => {
+                const cfg = LEVEL_CONFIG[p.level] || LEVEL_CONFIG['TB'];
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 transition group">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="text-xs font-bold text-slate-400 w-5 text-right">${idx + 1}.</span>
+                            <span class="font-semibold text-sm text-slate-800 truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <select onchange="changePlayerLevel('${p.id}', this.value)" class="text-xs font-bold px-2 py-1 rounded-lg border ${cfg.badgeClass} cursor-pointer outline-none">
+                                <option value="TB+" ${p.level === 'TB+' ? 'selected' : ''}>TB+</option>
+                                <option value="TB" ${p.level === 'TB' ? 'selected' : ''}>TB</option>
+                                <option value="TB-" ${p.level === 'TB-' ? 'selected' : ''}>TB-</option>
+                                <option value="TBY" ${p.level === 'TBY' ? 'selected' : ''}>TBY</option>
+                            </select>
+                            <button onclick="removePlayer('${p.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Xóa">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCalculationPreview() {
+            const n = appState.players.length;
+            const courts = parseInt(document.getElementById('courtCountInput').value) || 2;
+            const duration = parseInt(document.getElementById('durationInput').value) || 120;
+            const setDuration = parseInt(document.getElementById('setDurationInput').value) || 15;
+            const minSets = parseInt(document.getElementById('minSetsInput').value) || 6;
+
+            const box = document.getElementById('calcPreviewBox');
+            if (n < 4) {
+                box.innerHTML = `<span class="text-rose-600 font-semibold">⚠️ Cần tối thiểu 4 người chơi để bắt đầu xếp lịch.</span>`;
+                return;
+            }
+
+            const activeCourts = Math.min(courts, Math.floor(n / 4));
+            const spotsPerRound = activeCourts * 4;
+            const minRounds = Math.ceil((n * minSets) / spotsPerRound);
+            const maxTimeRounds = Math.floor(duration / setDuration);
+            const estTotalTime = minRounds * setDuration;
+
+            let statusHtml = '';
+            if (estTotalTime <= duration) {
+                statusHtml = `<span class="text-emerald-700 font-bold">✅ Rất đẹp!</span> Dự kiến mất khoảng <b>${estTotalTime} phút</b> (vừa khít ${duration} phút thuê sân).`;
+            } else {
+                statusHtml = `<span class="text-amber-700 font-bold">⚡ Lưu ý:</span> Để ${n} người đánh đủ <b>${minSets} set</b> trên ${activeCourts} sân cần <b>${minRounds} lượt</b> (~${estTotalTime} phút, hoặc đánh 15-21 điểm chạm).`;
+            }
+
+            box.innerHTML = `
+                <div class="flex justify-between">
+                    <span>Sân hoạt động tối đa:</span>
+                    <b class="text-slate-800">${activeCourts} sân (${spotsPerRound} người/lượt)</b>
+                </div>
+                <div class="flex justify-between">
+                    <span>Số lượt tối thiểu để đạt ≥ ${minSets} set:</span>
+                    <b class="text-emerald-700">${minRounds} lượt đấu</b>
+                </div>
+                <div class="pt-1 border-t border-slate-200/80">${statusHtml}</div>
+            `;
+        }
+
+        function renderSchedule(stats, minSets) {
+            const section = document.getElementById('scheduleSection');
+            section.classList.remove('hidden');
+
+            document.getElementById('targetSetLabel').textContent = minSets;
+            document.getElementById('totalRoundsLabel').textContent = appState.schedule.length;
+
+            // Render Set Summary Badges
+            const summaryGrid = document.getElementById('setSummaryGrid');
+            summaryGrid.innerHTML = appState.players.map(p => {
+                const played = stats[p.id] ? stats[p.id].played : 0;
+                const isEnough = played >= minSets;
+                const badgeStyle = isEnough
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : 'bg-amber-50 border-amber-300 text-amber-800';
+                return `
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${badgeStyle}">
+                        <span>${escapeHtml(p.name)}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-white/80 font-extrabold">${played} set</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Render Rounds
+            const roundsContainer = document.getElementById('roundsContainer');
+            roundsContainer.innerHTML = appState.schedule.map(round => {
+                const matchesHtml = round.matches.map(m => `
+                    <div class="bg-emerald-950/95 court-pattern text-white rounded-xl p-3 border border-emerald-700/60 shadow-inner">
+                        <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-emerald-300 font-bold mb-2">
+                            <span class="flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-amber-400"></span> Sân ${m.court}
+                            </span>
+                            <span class="text-emerald-200/80 font-medium">Điểm cặp: ${m.strengthA} vs ${m.strengthB}</span>
+                        </div>
+                        <div class="grid grid-cols-11 items-center gap-1.5">
+                            <!-- Team A -->
+                            <div class="col-span-5 bg-white/10 backdrop-blur-xs rounded-lg p-2 space-y-1.5 border border-white/10">
+                                ${renderPlayerChip(m.teamA[0])}
+                                ${renderPlayerChip(m.teamA[1])}
+                            </div>
+
+                            <!-- VS Divider -->
+                            <div class="col-span-1 flex flex-col items-center justify-center">
+                                <span class="text-[10px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded shadow">VS</span>
+                            </div>
+
+                            <!-- Team B -->
+                            <div class="col-span-5 bg-white/10 backdrop-blur-xs rounded-lg p-2 space-y-1.5 border border-white/10">
+                                ${renderPlayerChip(m.teamB[0])}
+                                ${renderPlayerChip(m.teamB[1])}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                const restingHtml = round.resting.length > 0
+                    ? `<div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                        <span class="font-semibold text-slate-600">Nghỉ lượt này:</span>
+                        ${round.resting.map(p => `<span class="px-2 py-0.5 bg-slate-100 rounded-md text-slate-700">${escapeHtml(p.name)} (${p.level})</span>`).join('')}
+                       </div>`
+                    : '';
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="inline-flex items-center gap-1.5 font-extrabold text-sm text-emerald-800 bg-emerald-100 px-3 py-1 rounded-lg">
+                                LƯỢT ${round.roundNumber}
+                            </span>
+                            <span class="text-xs text-slate-400 font-medium">${round.matches.length} sân đang đánh</span>
+                        </div>
+                        <div class="space-y-2.5">
+                            ${matchesHtml}
+                        </div>
+                        ${restingHtml}
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderPlayerChip(player) {
+            const cfg = LEVEL_CONFIG[player.level] || LEVEL_CONFIG['TB'];
+            return `
+                <div class="flex items-center justify-between gap-1 text-xs">
+                    <span class="font-semibold text-white truncate">${escapeHtml(player.name)}</span>
+                    <span class="text-[10px] font-extrabold px-1.5 py-0.2 rounded border shrink-0 ${cfg.badgeClass}">${player.level}</span>
+                </div>
+            `;
+        }
+
+        function renderLossTracker() {
+            const container = document.getElementById('lossTrackerContainer');
+            if (appState.players.length === 0) {
+                container.innerHTML = `<p class="col-span-full text-center text-sm text-slate-400 py-4">Chưa có thành viên nào trong danh sách.</p>`;
+                return;
+            }
+
+            // Sắp xếp hiển thị theo thứ tự danh sách gốc để dễ tìm bấm trên sân
+            container.innerHTML = appState.players.map(p => {
+                const cfg = LEVEL_CONFIG[p.level] || LEVEL_CONFIG['TB'];
+                const losses = p.losses || 0;
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-xl border ${losses > 0 ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50 border-slate-200'} transition">
+                        <div class="min-w-0 pr-2">
+                            <div class="font-bold text-sm text-slate-800 truncate">${escapeHtml(p.name)}</div>
+                            <span class="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded border ${cfg.badgeClass}">${p.level}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="updateLoss('${p.id}', -1)" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 active:scale-95 border border-slate-300 text-slate-700 font-extrabold text-lg flex items-center justify-center shadow-2xs transition cursor-pointer" aria-label="Giảm trận thua">
+                                -
+                            </button>
+                            <div class="w-10 text-center">
+                                <span class="text-lg font-black ${losses > 0 ? 'text-rose-600' : 'text-slate-700'}">${losses}</span>
+                                <span class="block text-[9px] uppercase font-bold text-slate-400 -mt-1">thua</span>
+                            </div>
+                            <button onclick="updateLoss('${p.id}', 1)" class="w-9 h-9 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold text-lg flex items-center justify-center shadow-sm transition cursor-pointer" aria-label="Tăng trận thua">
+                                +
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 7. CLIPBOARD & UTILITIES
+        // ==========================================
+        function copyScheduleText() {
+            if (!appState.schedule || appState.schedule.length === 0) return;
+            let text = `🏸 LỊCH CHIA CẶP CẦU LÔNG (${appState.schedule.length} Lượt)\n`;
+            text += `--------------------------------\n`;
+            appState.schedule.forEach(r => {
+                text += `▶ LƯỢT ${r.roundNumber}:\n`;
+                r.matches.forEach(m => {
+                    text += `  • Sân ${m.court}: [${m.teamA[0].name} (${m.teamA[0].level}) + ${m.teamA[1].name} (${m.teamA[1].level})]  🆚  [${m.teamB[0].name} (${m.teamB[0].level}) + ${m.teamB[1].name} (${m.teamB[1].level})]\n`;
+                });
+                if (r.resting.length > 0) {
+                    text += `  (Nghỉ: ${r.resting.map(p => p.name).join(', ')})\n`;
+                }
+            });
+            copyToClipboard(text, 'Đã sao chép lịch thi đấu để dán vào Zalo!');
+        }
+
+        function copyLossStats() {
+            if (appState.players.length === 0) return;
+            const sorted = [...appState.players].sort((a, b) => (b.losses || 0) - (a.losses || 0));
+            const totalLosses = sorted.reduce((sum, p) => sum + (p.losses || 0), 0);
+
+            let text = `📊 THỐNG KÊ SỐ TRẬN THUA HÔM NAY\n`;
+            text += `--------------------------------\n`;
+            sorted.forEach((p, idx) => {
+                text += `${idx + 1}. ${p.name} (${p.level}): ${p.losses || 0} trận thua\n`;
+            });
+            text += `--------------------------------\n`;
+            text += `Tổng cộng: ${totalLosses} lượt thua.`;
+            copyToClipboard(text, 'Đã sao chép bảng thống kê trận thua!');
+        }
+
+        function copyToClipboard(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (err) {
+                showToast('Không thể sao chép tự động, vui lòng thử lại.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-400',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+            toast.className = `${colors[type] || colors.success} border-l-4 px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
